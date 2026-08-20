@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Tsumugi - マッチングサービス プロトタイプ</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root{
+  --bg:#120f1a; --bg2:#1b1626; --card:#241d33; --card2:#2e2542;
+  --line:rgba(255,255,255,.09);
+  --pink:#ff5c8a; --pink2:#ff8f6b; --violet:#8b6cff; --mint:#3ddc97;
+  --gold:#f5c451; --danger:#ff5f56;
+  --tx:rgba(255,255,255,.95); --tx2:rgba(255,255,255,.72); --tx3:rgba(255,255,255,.45);
+  --grad:linear-gradient(120deg,var(--pink),var(--pink2));
+  --font:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif;
+  --safe: env(safe-area-inset-bottom, 0px);
+}
+html,body{height:100%;}
+body{
+  font-family:var(--font); background:#0a0810; color:var(--tx);
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden; font-size:15px; line-height:1.6;
+}
+/* ===== phone frame ===== */
+#phone{
+  position:relative; width:100%; max-width:430px; height:100%; max-height:940px;
+  background:var(--bg); display:flex; flex-direction:column; overflow:hidden;
+  box-shadow:0 30px 90px rgba(0,0,0,.6);
+}
+@media (min-width:520px){ #phone{ border-radius:26px; height:94%; } }
+#phone::before{
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:0;
+  background:radial-gradient(700px 340px at 100% -8%, rgba(255,92,138,.22), transparent 60%),
+             radial-gradient(600px 320px at -10% 12%, rgba(139,108,255,.18), transparent 60%);
+}
+/* ===== app bar ===== */
+#appbar{
+  position:relative; z-index:5; flex-shrink:0; height:52px; display:none;
+  align-items:center; gap:10px; padding:0 12px;
+  background:rgba(18,15,26,.86); backdrop-filter:blur(14px);
+  border-bottom:.5px solid var(--line); padding-right:78px;
+}
+#appbar.show{ display:flex; }
+#appbar .title{ font-size:16px; font-weight:600; letter-spacing:.02em; flex:1; }
+.iconbtn{
+  width:34px; height:34px; border-radius:50%; border:none; background:rgba(255,255,255,.07);
+  color:var(--tx); font-size:15px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+}
+.iconbtn:active{ background:rgba(255,255,255,.16); }
+/* ===== screens ===== */
+#stage{ position:relative; z-index:2; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; min-height:0; }
+.screen{ display:none; flex-direction:column; min-height:100%; padding-bottom:14px; }
+.screen.active{ display:flex; animation:fade .22s ease; }
+@keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+.pad{ padding:16px; }
+/* ===== bottom nav ===== */
+#nav{
+  position:relative; z-index:5; flex-shrink:0; display:none;
+  padding:8px 0 calc(8px + var(--safe));
+  background:rgba(18,15,26,.94); backdrop-filter:blur(14px); border-top:.5px solid var(--line);
+}
+#nav.show{ display:flex; }
+#nav button{
+  flex:1; background:none; border:none; color:var(--tx3); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; font-family:var(--font);
+  position:relative; padding:2px 0;
+}
+#nav button .ic{ font-size:19px; line-height:1; }
+#nav button.on{ color:var(--pink); }
+#nav .badge{
+  position:absolute; top:-2px; right:calc(50% - 20px); min-width:16px; height:16px; padding:0 4px;
+  border-radius:8px; background:var(--pink); color:#fff; font-size:10px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+}
+/* ===== atoms ===== */
+h2.sec{ font-size:13px; color:var(--tx3); letter-spacing:.08em; margin:22px 16px 8px; font-weight:600; }
+.btn{
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+  padding:15px; border:none; border-radius:14px; background:var(--grad); color:#fff;
+  font-size:15px; font-weight:700; font-family:var(--font); cursor:pointer; letter-spacing:.04em;
+}
+.btn:active{ transform:scale(.98); }
+.btn.ghost{ background:rgba(255,255,255,.07); color:var(--tx); font-weight:600; }
+.btn.line{ background:transparent; border:1px solid var(--line); color:var(--tx2); font-weight:600; }
+.btn.sm{ padding:11px 14px; font-size:13px; border-radius:11px; width:auto; }
+.btn:disabled{ opacity:.4; }
+.field{ margin-bottom:14px; }
+.field label{ display:block; font-size:12px; color:var(--tx3); margin-bottom:6px; letter-spacing:.04em; }
+.field input,.field select,.field textarea{
+  width:100%; padding:13px 14px; border-radius:12px; border:1px solid var(--line);
+  background:rgba(255,255,255,.05); color:var(--tx); font-size:15px; font-family:var(--font);
+}
+.field textarea{ min-height:96px; resize:vertical; line-height:1.7; }
+.field input:focus,.field select,.field textarea:focus{ outline:none; border-color:rgba(255,92,138,.6); }
+.field select option{ background:#241d33; }
+.hint{ font-size:11px; color:var(--tx3); margin-top:6px; line-height:1.6; }
+.card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+.chip{
+  display:inline-flex; align-items:center; gap:4px; padding:6px 11px; border-radius:20px;
+  background:rgba(255,255,255,.07); font-size:12px; color:var(--tx2); border:1px solid transparent; cursor:pointer;
+}
+.chip.on{ background:rgba(255,92,138,.16); border-color:rgba(255,92,138,.5); color:#ffb3c7; }
+.chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.row{ display:flex; align-items:center; gap:12px; }
+.spacer{ flex:1; }
+.badge-v{ display:inline-flex; align-items:center; gap:3px; font-size:10px; padding:3px 7px; border-radius:8px; background:rgba(61,220,151,.16); color:var(--mint); font-weight:700; }
+.badge-w{ background:rgba(245,196,81,.16); color:var(--gold); }
+.badge-n{ background:rgba(255,95,86,.16); color:var(--danger); }
+.muted{ color:var(--tx3); font-size:12px; }
+.center{ text-align:center; }
+.divider{ height:1px; background:var(--line); margin:16px 0; }
+.list-item{
+  display:flex; align-items:center; gap:12px; padding:13px 16px; cursor:pointer;
+  border-bottom:.5px solid var(--line);
+}
+.list-item:active{ background:rgba(255,255,255,.04); }
+.av{ border-radius:50%; flex-shrink:0; object-fit:cover; background:var(--card2); }
+.av.s{ width:46px; height:46px; }
+.av.m{ width:60px; height:60px; }
+.online{ position:relative; }
+.online::after{
+  content:''; position:absolute; right:1px; bottom:1px; width:11px; height:11px; border-radius:50%;
+  background:var(--mint); border:2px solid var(--bg);
+}
+/* ===== onboarding / LP ===== */
+#s-lp{ justify-content:center; align-items:center; padding:30px 24px; text-align:center; }
+.logo{ font-size:40px; font-weight:200; letter-spacing:.2em; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.logo-sub{ font-size:11px; letter-spacing:.34em; color:var(--tx3); margin-top:8px; }
+.lp-copy{ font-size:19px; font-weight:600; line-height:1.9; margin:30px 0 10px; }
+.lp-points{ display:flex; flex-direction:column; gap:10px; width:100%; margin:22px 0 30px; }
+.lp-point{ display:flex; gap:10px; align-items:flex-start; text-align:left; font-size:13px; color:var(--tx2); background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:13px; padding:12px 14px; }
+.lp-point .e{ font-size:17px; }
+/* ===== stepper ===== */
+.steps{ display:flex; gap:6px; padding:14px 16px 0; }
+.steps div{ flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.12); }
+.steps div.on{ background:var(--grad); }
+/* ===== swipe deck ===== */
+#deck{ position:relative; flex:1; margin:10px 16px 0; min-height:430px; }
+.swipe-card{
+  position:absolute; inset:0; border-radius:22px; overflow:hidden; background:var(--card2);
+  box-shadow:0 16px 40px rgba(0,0,0,.45); will-change:transform; touch-action:pan-y;
+}
+.swipe-card .ph{ position:absolute; inset:0; }
+.swipe-card .ph img{ width:100%; height:100%; object-fit:cover; }
+.swipe-card .shade{ position:absolute; inset:0; background:linear-gradient(to top,rgba(8,5,14,.94) 4%,rgba(8,5,14,.35) 42%,transparent 68%); }
+.swipe-card .info{ position:absolute; left:0; right:0; bottom:0; padding:18px; }
+.swipe-card .nm{ font-size:23px; font-weight:700; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.swipe-card .meta{ font-size:13px; color:var(--tx2); margin-top:4px; }
+.swipe-card .bio{ font-size:12.5px; color:var(--tx2); margin-top:9px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.stamp{
+  position:absolute; top:26px; padding:7px 16px; border-radius:10px; font-size:20px; font-weight:800;
+  letter-spacing:.1em; opacity:0; border:3px solid; transform:rotate(-12deg);
+}
+.stamp.like{ left:20px; color:var(--mint); border-color:var(--mint); }
+.stamp.nope{ right:20px; color:var(--danger); border-color:var(--danger); transform:rotate(12deg); }
+.deck-actions{ display:flex; justify-content:center; align-items:center; gap:16px; padding:16px 0 6px; }
+.circ{
+  width:58px; height:58px; border-radius:50%; border:1px solid var(--line); background:var(--card);
+  font-size:22px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--tx);
+}
+.circ.big{ width:66px; height:66px; font-size:26px; background:var(--grad); border:none; box-shadow:0 8px 22px rgba(255,92,138,.34); }
+.circ.sm{ width:46px; height:46px; font-size:17px; }
+.circ:active{ transform:scale(.92); }
+/* ===== grid ===== */
+.grid{ display:grid; grid-template-columns:1fr 1fr; gap:11px; padding:0 16px; }
+.gcard{ border-radius:15px; overflow:hidden; position:relative; background:var(--card2); aspect-ratio:3/4; cursor:pointer; }
+.gcard img{ width:100%; height:100%; object-fit:cover; }
+.gcard .g-sh{ position:absolute; inset:0; background:linear-gradient(to top,rgba(8,5,14,.9),transparent 55%); }
+.gcard .g-in{ position:absolute; left:0; right:0; bottom:0; padding:9px 10px; }
+.gcard .g-nm{ font-size:13.5px; font-weight:700; }
+.gcard .g-me{ font-size:10.5px; color:var(--tx2); }
+.gcard .g-like{ position:absolute; right:8px; bottom:8px; }
+/* ===== profile detail ===== */
+.pf-hero{ position:relative; width:100%; aspect-ratio:1/1.12; background:var(--card2); }
+.pf-hero img{ width:100%; height:100%; object-fit:cover; }
+.pf-hero .sh{ position:absolute; inset:0; background:linear-gradient(to top,rgba(18,15,26,1) 2%,transparent 45%); }
+.pf-dots{ position:absolute; top:10px; left:12px; right:12px; display:flex; gap:4px; }
+.pf-dots div{ flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.3); }
+.pf-dots div.on{ background:#fff; }
+.pf-name{ position:absolute; left:16px; bottom:14px; right:16px; }
+.kv{ display:flex; padding:11px 0; border-bottom:.5px solid var(--line); font-size:13.5px; }
+.kv .k{ width:96px; color:var(--tx3); flex-shrink:0; }
+.action-bar{
+  position:sticky; bottom:0; display:flex; gap:10px; padding:12px 16px calc(12px + var(--safe));
+  background:linear-gradient(to top,var(--bg) 62%,transparent); margin-top:auto;
+}
+/* ===== chat ===== */
+#chat-body{ flex:1; overflow-y:auto; padding:14px 14px 4px; display:flex; flex-direction:column; gap:8px; }
+.msg{ max-width:76%; padding:10px 13px; border-radius:16px; font-size:14px; line-height:1.65; word-break:break-word; }
+.msg.them{ background:var(--card2); align-self:flex-start; border-bottom-left-radius:5px; }
+.msg.me{ background:var(--grad); align-self:flex-end; border-bottom-right-radius:5px; }
+.msg-t{ font-size:9.5px; color:var(--tx3); margin:2px 4px; }
+.msg-wrap{ display:flex; flex-direction:column; }
+.msg-wrap.me{ align-items:flex-end; }
+.chat-day{ align-self:center; font-size:11px; color:var(--tx3); background:rgba(255,255,255,.06); padding:3px 12px; border-radius:12px; margin:6px 0; }
+.chat-note{ align-self:center; font-size:11px; color:var(--gold); background:rgba(245,196,81,.1); border:1px solid rgba(245,196,81,.25); padding:8px 12px; border-radius:12px; text-align:center; line-height:1.6; margin:4px 0; }
+#chat-input{ flex-shrink:0; display:flex; gap:9px; padding:10px 12px calc(10px + var(--safe)); border-top:.5px solid var(--line); background:rgba(18,15,26,.95); align-items:flex-end; }
+#chat-input textarea{
+  flex:1; max-height:90px; min-height:42px; padding:11px 14px; border-radius:21px; border:1px solid var(--line);
+  background:rgba(255,255,255,.05); color:var(--tx); font-size:14.5px; font-family:var(--font); resize:none;
+}
+#chat-input textarea:focus{ outline:none; border-color:rgba(255,92,138,.5); }
+.send{ width:42px; height:42px; border-radius:50%; border:none; background:var(--grad); color:#fff; font-size:17px; cursor:pointer; flex-shrink:0; }
+/* ===== plans ===== */
+.plan{ border:1.5px solid var(--line); border-radius:17px; padding:15px; margin-bottom:11px; cursor:pointer; position:relative; }
+.plan.on{ border-color:var(--pink); background:rgba(255,92,138,.07); }
+.plan .tag{ position:absolute; top:-9px; right:14px; font-size:10px; font-weight:700; padding:3px 9px; border-radius:8px; background:var(--grad); }
+.plan .p1{ font-size:15px; font-weight:700; }
+.plan .p2{ font-size:22px; font-weight:800; margin-top:3px; }
+.plan .p3{ font-size:11.5px; color:var(--tx3); }
+/* ===== modal / toast ===== */
+#modal{ position:absolute; inset:0; z-index:60; display:none; align-items:center; justify-content:center; padding:26px; background:rgba(5,3,10,.72); backdrop-filter:blur(5px); }
+#modal.show{ display:flex; }
+.modal-box{ width:100%; background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px; text-align:center; animation:pop .25s ease; }
+@keyframes pop{ from{opacity:0; transform:scale(.9);} to{opacity:1; transform:none;} }
+#toast{
+  position:absolute; left:50%; top:62px; transform:translateX(-50%) translateY(-10px); z-index:70;
+  background:rgba(46,37,66,.97); border:1px solid var(--line); color:var(--tx); padding:11px 18px;
+  border-radius:22px; font-size:13px; opacity:0; transition:.25s; pointer-events:none; max-width:88%; text-align:center;
+}
+#toast.show{ opacity:1; transform:translateX(-50%); }
+/* ===== admin ===== */
+.kpi{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.kpi .k{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px; }
+.kpi .k .n{ font-size:22px; font-weight:800; }
+.kpi .k .l{ font-size:11px; color:var(--tx3); }
+.kpi .k .d{ font-size:11px; color:var(--mint); }
+.tabs{ display:flex; gap:6px; padding:12px 16px 0; }
+.tabs button{ flex:1; padding:9px 3px; border-radius:11px; border:1px solid var(--line); background:transparent; color:var(--tx3); font-size:11.5px; white-space:nowrap; font-family:var(--font); cursor:pointer; }
+.tabs button.on{ background:rgba(255,92,138,.14); border-color:rgba(255,92,138,.5); color:#ffb3c7; font-weight:700; }
+.q-item{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px; margin-bottom:10px; }
+.q-item .q-h{ display:flex; gap:10px; align-items:center; }
+.q-item .q-b{ font-size:12.5px; color:var(--tx2); margin:9px 0; background:rgba(0,0,0,.25); padding:9px 11px; border-radius:10px; line-height:1.7; }
+.q-act{ display:flex; gap:8px; }
+.q-act .btn{ flex:1; }
+/* demo banner */
+#demo-tag{
+  position:absolute; top:6px; right:8px; z-index:80; font-size:9.5px; letter-spacing:.1em;
+  background:rgba(139,108,255,.2); border:1px solid rgba(139,108,255,.5); color:#c9baff;
+  padding:2px 8px; border-radius:8px; pointer-events:none;
+}
+</style>
+</head>
+<body>
+<div id="phone">
+  <div id="demo-tag">PROTOTYPE</div>
+  <div id="appbar">
+    <button class="iconbtn" id="bar-back" onclick="back()">‹</button>
+    <div class="title" id="bar-title">Tsumugi</div>
+    <button class="iconbtn" id="bar-act" style="display:none"></button>
+  </div>
+  <div id="stage"></div>
+  <div id="nav"></div>
+  <div id="modal"><div class="modal-box" id="modal-box"></div></div>
+  <div id="toast"></div>
+</div>
+<script>
+/* =========================================================
+   Tsumugi プロトタイプ
+   - バックエンドなし / 全データはモック + localStorage
+   - 目的: 画面と体験の合意形成（画面遷移図の代わり）
+   ========================================================= */
+
+/* ---------- avatar (外部画像に依存しないSVG生成) ---------- */
+const PALETTES=[["#ff5c8a","#ffb46b"],["#8b6cff","#57c7ff"],["#3ddc97","#57c7ff"],["#f5c451","#ff7a59"],
+["#ff7ab8","#8b6cff"],["#5ad1c8","#3d7bdc"],["#ffa26b","#ff5c8a"],["#a78bfa","#f472b6"]];
+function av(seed, emoji){
+  let h=0; for(const c of seed) h=(h*31+c.charCodeAt(0))>>>0;
+  const p=PALETTES[h%PALETTES.length];
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs>
+  <rect width="400" height="500" fill="url(#g)"/>
+  <circle cx="${80+h%180}" cy="${90+h%120}" r="${70+h%50}" fill="rgba(255,255,255,.13)"/>
+  <circle cx="${300-h%120}" cy="${400-h%90}" r="${50+h%40}" fill="rgba(0,0,0,.10)"/>
+  <text x="200" y="290" font-size="150" text-anchor="middle">${emoji||"🙂"}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+
+/* ---------- モック会員 ---------- */
+const TAGS=["カフェ巡り","映画","旅行","サウナ","料理","筋トレ","猫好き","犬好き","音楽フェス","読書","キャンプ","写真","お酒好き","休日は家","ドライブ","美術館"];
+const AREAS=["東京都","神奈川県","埼玉県","千葉県","大阪府","愛知県","福岡県","北海道"];
+const PURPOSE=["まずは友達から","恋人がほしい","結婚を前提に","趣味の合う人と"];
+const RAW=[
+ ["みなみ",26,"東京都","アパレル販売","🌸","休日はカフェ巡りか映画館にいます。laid-backな雰囲気の方だと嬉しいです。まずはお話から。",["カフェ巡り","映画","猫好き"],1,1,"恋人がほしい"],
+ ["ゆい",29,"神奈川県","看護師","🌷","仕事は不規則ですが、その分オフはしっかり遊びます。サウナと美味しいごはんが好き。",["サウナ","料理","お酒好き"],1,0,"結婚を前提に"],
+ ["あかり",24,"東京都","メーカー事務","🎀","犬と暮らしています。落ち着いて話せる方を探しています。写真は友人が撮ってくれたものです。",["犬好き","読書","カフェ巡り"],1,1,"まずは友達から"],
+ ["さき",31,"埼玉県","美容師","💫","週末はキャンプかドライブ。アウトドアじゃなくても大丈夫です、そこは合わせます！",["キャンプ","ドライブ","音楽フェス"],0,0,"恋人がほしい"],
+ ["ことね",27,"千葉県","保育士","🍀","のんびり屋です。食べることが好きなので、美味しいお店を教えてくれる人だと嬉しい。",["料理","猫好き","映画"],1,1,"結婚を前提に"],
+ ["れい",33,"大阪府","広告代理店","🌙","出張が多め。写真を撮るのが趣味で、休みの日は町歩きしています。",["写真","旅行","美術館"],1,0,"趣味の合う人と"],
+ ["はるか",22,"東京都","大学生","☀️","来年から社会人です。同世代でも年上でも、丁寧に話せる方が好みです。",["読書","カフェ巡り","音楽フェス"],0,1,"まずは友達から"],
+ ["まい",28,"愛知県","歯科衛生士","🪷","週2でジムに通っています。健康的な生活が好き。お酒は少しだけ。",["筋トレ","料理","犬好き"],1,0,"恋人がほしい"],
+ ["ゆきの",35,"東京都","フリーランス","🌾","在宅仕事なので、平日でも会いやすいです。落ち着いた関係を築ける方と。",["読書","映画","美術館"],1,1,"結婚を前提に"],
+ ["のぞみ",25,"福岡県","販売職","🌼","博多在住。旅行が好きで年に数回は遠出します。おすすめの場所あれば教えてください。",["旅行","写真","お酒好き"],0,0,"趣味の合う人と"],
+ ["ちひろ",30,"神奈川県","経理","🫧","猫2匹と暮らしています。インドア寄りですが、たまには外にも出たい派。",["猫好き","休日は家","映画"],1,1,"恋人がほしい"],
+ ["あすか",23,"北海道","カフェ勤務","🍓","札幌です。ラテアートの練習中。甘いものと音楽があれば生きていけます。",["カフェ巡り","音楽フェス","料理"],1,0,"まずは友達から"],
+ ["りお",32,"東京都","看護師","🌊","海が好きで、時間ができると江ノ島の方まで行きます。誠実な方を希望します。",["ドライブ","旅行","サウナ"],1,1,"結婚を前提に"],
+ ["せな",27,"大阪府","IT営業","✨","仕事は楽しくやっています。笑いのツボが合う人だと嬉しいです。",["お酒好き","筋トレ","映画"],0,0,"恋人がほしい"]
+];
+const USERS=RAW.map((r,i)=>({
+  id:"u"+(i+1), name:r[0], age:r[1], area:r[2], job:r[3], emoji:r[4], bio:r[5], tags:r[6],
+  verified:!!r[7], online:!!r[8], purpose:r[9],
+  photo:av(r[0]+i, r[4]),
+  photos:[av(r[0]+i,r[4]), av(r[0]+"b"+i,"📷"), av(r[0]+"c"+i,"🌇")],
+  height:150+((i*7)%22), drink:["飲む","時々飲む","飲まない"][i%3], smoke:["吸わない","吸わない","時々"][i%3],
+  last:["3分前","1時間前","今日","昨日","3日前"][i%5]
+}));
+const U=id=>USERS.find(u=>u.id===id);
+
+/* ---------- 状態 ---------- */
+const DEF={
+  onboarded:false, me:{name:"", age:"", area:"東京都", job:"", purpose:"恋人がほしい", bio:"", tags:[], emoji:"🧑", verified:false},
+  liked:[], passed:[], matches:[], msgs:{}, points:30, plan:"free",
+  likedMe:["u2","u5","u7","u11","u13"], footprints:["u3","u6","u9","u2"], blocked:[], deckIdx:0
+};
+let S = load();
+function load(){ try{ const j=JSON.parse(localStorage.getItem("tsumugi_v1")); return j?{...structuredClone(DEF),...j}:structuredClone(DEF);}catch(e){ return structuredClone(DEF);} }
+function save(){ try{ localStorage.setItem("tsumugi_v1", JSON.stringify(S)); }catch(e){} }
+function reset(){ localStorage.removeItem("tsumugi_v1"); S=structuredClone(DEF); go("lp"); toast("デモデータを初期化しました"); }
+
+/* ---------- ルーター ---------- */
+const stage=document.getElementById("stage"), navEl=document.getElementById("nav"),
+      barEl=document.getElementById("appbar"), barTitle=document.getElementById("bar-title"),
+      barBack=document.getElementById("bar-back"), barAct=document.getElementById("bar-act");
+let hist=[], cur=null;
+const NAVS=[["home","🏠","ホーム"],["search","🔍","さがす"],["likes","💗","いいね"],["talk","💬","トーク"],["my","👤","マイページ"]];
+
+function go(name, param, replace){
+  if(cur && !replace) hist.push([cur.name, cur.param]);
+  cur={name,param};
+  const v=VIEWS[name];
+  stage.scrollTop=0;
+  stage.innerHTML = `<div class="screen active" id="s-${name}">${v.html(param)}</div>`;
+  // app bar
+  if(v.bar===false){ barEl.classList.remove("show"); }
+  else{
+    barEl.classList.add("show");
+    barTitle.textContent = typeof v.title==="function" ? v.title(param) : (v.title||"Tsumugi");
+    barBack.style.display = v.back===false ? "none" : "flex";
+    if(v.action){ barAct.style.display="flex"; barAct.textContent=v.action[0]; barAct.onclick=v.action[1]; }
+    else barAct.style.display="none";
+  }
+  // bottom nav
+  if(v.nav===false) navEl.classList.remove("show");
+  else{ navEl.classList.add("show"); renderNav(name); }
+  if(v.after) v.after(param);
+}
+function back(){ const h=hist.pop(); if(h){ cur=null; go(h[0],h[1],true); } else go("home",null,true); }
+function renderNav(active){
+  const unread=S.matches.filter(m=>(S.msgs[m]||[]).some(x=>x.from==="them"&&!x.read)).length;
+  const newLikes=S.likedMe.length;
+  navEl.innerHTML=NAVS.map(([n,ic,label])=>{
+    const b = n==="talk"&&unread ? `<span class="badge">${unread}</span>`
+            : n==="likes"&&newLikes ? `<span class="badge">${newLikes}</span>` : "";
+    return `<button class="${n===active?"on":""}" onclick="tab('${n}')">${b}<span class="ic">${ic}</span>${label}</button>`;
+  }).join("");
+}
+function tab(n){ hist=[]; cur=null; go(n,null,true); }
+
+/* ---------- 汎用UI ---------- */
+function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),2000); }
+function modal(html){ document.getElementById("modal-box").innerHTML=html; document.getElementById("modal").classList.add("show"); }
+function closeModal(){ document.getElementById("modal").classList.remove("show"); }
+function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+</script>
+<script>
+/* =========================================================
+   画面定義
+   ========================================================= */
+const VIEWS={};
+
+/* ---------- LP / 登録フロー ---------- */
+VIEWS.lp={ bar:false, nav:false, html:()=>`
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:34px 24px;">
+    <div class="logo">Tsumugi</div>
+    <div class="logo-sub">つむぎ</div>
+    <div class="lp-copy">まじめな出会いを、<br>ていねいに紡ぐ。</div>
+    <div class="muted">年齢確認済みの会員だけが集まる<br>安心のマッチングサービス</div>
+    <div class="lp-points">
+      <div class="lp-point"><span class="e">🛡</span><div><b>公的書類による年齢確認</b><br>18歳未満は登録できません（出会い系サイト規制法に準拠）</div></div>
+      <div class="lp-point"><span class="e">👀</span><div><b>24時間の投稿監視</b><br>不適切なプロフィール・メッセージは運営が確認します</div></div>
+      <div class="lp-point"><span class="e">💗</span><div><b>マッチングしてからメッセージ</b><br>お互いに「いいね」した相手とだけつながります</div></div>
+    </div>
+    <button class="btn" onclick="go('signup')">はじめる（無料）</button>
+    <button class="btn line" style="margin-top:10px" onclick="go('login')">ログイン</button>
+    <div class="hint" style="margin-top:18px">続行することで<u onclick="go('legal')">利用規約・プライバシーポリシー</u>に同意したものとみなします。<br>本サイトはデモ用プロトタイプです。実在の会員は存在しません。</div>
+  </div>`};
+
+VIEWS.login={ title:"ログイン", nav:false, html:()=>`
+  <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+    <div class="logo" style="font-size:28px;text-align:center;margin-bottom:26px;">Tsumugi</div>
+    <div class="field"><label>電話番号 または メールアドレス</label><input value="090-0000-0000"></div>
+    <div class="field"><label>パスワード</label><input type="password" value="demodemo"></div>
+    <button class="btn" onclick="S.onboarded=true;save();tab('home');toast('デモアカウントでログインしました')">ログイン</button>
+    <div class="center muted" style="margin-top:16px">パスワードをお忘れですか？</div>
+  </div>`};
+
+VIEWS.signup={ title:"新規登録", nav:false, html:()=>`
+  <div class="steps"><div class="on"></div><div></div><div></div><div></div></div>
+  <div class="pad" style="flex:1">
+    <h2 class="sec" style="margin-left:0">STEP 1 / 4　電話番号の登録</h2>
+    <div class="field"><label>電話番号</label><input id="i-tel" type="tel" placeholder="09012345678" value="09012345678">
+      <div class="hint">SMSで6桁の認証コードを送信します。番号は他の会員には公開されません。</div></div>
+    <div class="card" style="margin-top:6px">
+      <div class="row" style="align-items:flex-start;gap:9px">
+        <span>⚠️</span><div class="muted">18歳未満（高校生を含む）の方はご利用いただけません。次のステップで公的書類による年齢確認を行います。</div>
+      </div>
+    </div>
+  </div>
+  <div class="pad"><button class="btn" onclick="go('verify')">認証コードを送信</button></div>`};
+
+VIEWS.verify={ title:"SMS認証", nav:false, html:()=>`
+  <div class="steps"><div class="on"></div><div class="on"></div><div></div><div></div></div>
+  <div class="pad" style="flex:1">
+    <h2 class="sec" style="margin-left:0">STEP 2 / 4　認証コードの入力</h2>
+    <div class="field"><label>6桁の認証コード</label><input id="i-code" inputmode="numeric" maxlength="6" value="123456" style="letter-spacing:.5em;text-align:center;font-size:22px">
+      <div class="hint">デモのため任意のコードで通過します。</div></div>
+    <div class="center muted" style="margin-top:8px">コードが届かない場合は再送する</div>
+  </div>
+  <div class="pad"><button class="btn" onclick="go('kyc')">認証する</button></div>`};
+
+VIEWS.kyc={ title:"年齢確認", nav:false, html:()=>`
+  <div class="steps"><div class="on"></div><div class="on"></div><div class="on"></div><div></div></div>
+  <div class="pad" style="flex:1">
+    <h2 class="sec" style="margin-left:0">STEP 3 / 4　公的書類による年齢確認</h2>
+    <div class="muted" style="margin-bottom:14px">法令（インターネット異性紹介事業を利用して児童を誘引する行為の規制等に関する法律）に基づき、メッセージ機能の利用前に年齢確認が必要です。</div>
+    <div class="card" style="border-style:dashed;text-align:center;padding:26px" onclick="kycPick()">
+      <div style="font-size:34px">📄</div>
+      <div style="font-weight:700;margin-top:8px">書類をアップロード</div>
+      <div class="muted" style="margin-top:4px">運転免許証 / マイナンバーカード / 健康保険証 / パスポート</div>
+    </div>
+    <div id="kyc-state" class="hint" style="margin-top:12px">※ 生年月日・氏名・書類の種類が確認できる面を撮影してください。<br>※ 確認後、書類画像は速やかに削除されます（保存するのは確認結果のみ）。</div>
+  </div>
+  <div class="pad"><button class="btn" id="kyc-next" disabled onclick="go('setup')">次へ</button></div>`};
+function kycPick(){
+  document.getElementById("kyc-state").innerHTML='<span class="badge-v badge-w">⏳ 審査中</span> 通常30分〜24時間で完了します（デモのため2秒後に承認）。';
+  setTimeout(()=>{
+    document.getElementById("kyc-state").innerHTML='<span class="badge-v">✓ 年齢確認 完了</span> 18歳以上であることを確認しました。';
+    const b=document.getElementById("kyc-next"); if(b) b.disabled=false;
+    S.me.verified=true; save();
+  },2000);
+}
+
+VIEWS.setup={ title:"プロフィール作成", nav:false, back:false, html:()=>`
+  <div class="steps"><div class="on"></div><div class="on"></div><div class="on"></div><div class="on"></div></div>
+  <div class="pad" style="flex:1">
+    <h2 class="sec" style="margin-left:0">STEP 4 / 4　プロフィール</h2>
+    <div class="center" style="margin-bottom:16px">
+      <img class="av m" id="me-av" src="${av("me","🧑")}" style="width:86px;height:86px">
+      <div class="chips" style="justify-content:center;margin-top:10px">
+        ${["🧑","👩","🧔","👨","🌸","⚓️","🎧","📚"].map(e=>`<span class="chip" onclick="pickEmoji(this,'${e}')">${e}</span>`).join("")}
+      </div>
+      <div class="hint">デモのため写真の代わりにアイコンを選択します（本番は写真アップロード＋審査）</div>
+    </div>
+    <div class="field"><label>ニックネーム</label><input id="p-name" placeholder="たろう" value="${esc(S.me.name)}"></div>
+    <div class="row" style="gap:10px">
+      <div class="field" style="flex:1"><label>年齢</label><input id="p-age" type="number" value="${S.me.age||30}"></div>
+      <div class="field" style="flex:1.4"><label>居住地</label><select id="p-area">${AREAS.map(a=>`<option ${S.me.area===a?"selected":""}>${a}</option>`).join("")}</select></div>
+    </div>
+    <div class="field"><label>お仕事</label><input id="p-job" placeholder="会社員" value="${esc(S.me.job)}"></div>
+    <div class="field"><label>出会いの目的</label><select id="p-purpose">${PURPOSE.map(p=>`<option ${S.me.purpose===p?"selected":""}>${p}</option>`).join("")}</select></div>
+    <div class="field"><label>自己紹介</label><textarea id="p-bio" placeholder="はじめまして。休日は…">${esc(S.me.bio)}</textarea></div>
+    <div class="field"><label>興味・関心（3つまで）</label><div class="chips" id="p-tags">
+      ${TAGS.map(t=>`<span class="chip ${S.me.tags.includes(t)?"on":""}" onclick="toggleTag(this,'${t}')">${t}</span>`).join("")}</div></div>
+  </div>
+  <div class="pad"><button class="btn" onclick="finishSetup()">はじめる</button></div>`};
+function pickEmoji(el,e){ S.me.emoji=e; document.getElementById("me-av").src=av("me",e); }
+function toggleTag(el,t){
+  const on=el.classList.contains("on");
+  if(!on && S.me.tags.length>=3){ toast("興味・関心は3つまでです"); return; }
+  el.classList.toggle("on");
+  S.me.tags = on ? S.me.tags.filter(x=>x!==t) : [...S.me.tags,t];
+}
+function finishSetup(){
+  const g=id=>document.getElementById(id).value;
+  if(!g("p-name")){ toast("ニックネームを入力してください"); return; }
+  S.me={...S.me, name:g("p-name"), age:g("p-age"), area:g("p-area"), job:g("p-job"), purpose:g("p-purpose"), bio:g("p-bio")};
+  S.onboarded=true; save(); hist=[];
+  tab("home"); toast("ようこそ、"+S.me.name+"さん");
+}
+</script>
+<script>
+/* ---------- ホーム（スワイプ） ---------- */
+function candidates(){
+  return USERS.filter(u=>!S.liked.includes(u.id)&&!S.passed.includes(u.id)&&!S.blocked.includes(u.id));
+}
+VIEWS.home={ title:"ホーム", back:false, action:["⚙",()=>go("settings")], html:()=>{
+  const c=candidates();
+  if(!c.length) return `<div class="pad center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px">
+    <div style="font-size:40px">🎉</div><div style="font-weight:700">今日のおすすめは以上です</div>
+    <div class="muted">明日また新しい会員をご紹介します。<br>「さがす」から条件を指定して探すこともできます。</div>
+    <button class="btn ghost" onclick="tab('search')">条件でさがす</button>
+    <button class="btn line" onclick="S.passed=[];save();tab('home')">（デモ）カードを戻す</button></div>`;
+  return `
+  <div class="row" style="padding:12px 16px 0;gap:8px">
+    <div class="chip on">おすすめ</div><div class="chip" onclick="tab('search')">近くの人</div>
+    <div class="chip" onclick="tab('search')">新着</div><div class="spacer"></div>
+    <div class="muted">残りいいね ${S.points}</div>
+  </div>
+  <div id="deck">${c.slice(0,3).reverse().map((u,i)=>cardHTML(u)).join("")}</div>
+  <div class="deck-actions">
+    <button class="circ" onclick="swipe('left')" title="スキップ">✕</button>
+    <button class="circ sm" onclick="toast('お気に入りに追加しました（デモ）')" title="キープ">⭐️</button>
+    <button class="circ big" onclick="swipe('right')" title="いいね">💗</button>
+    <button class="circ sm" onclick="superLike()" title="スペシャルいいね">💎</button>
+  </div>`;
+}, after:()=>bindDrag() };
+
+function cardHTML(u){
+  return `<div class="swipe-card" data-id="${u.id}" onclick="if(!this._moved) go('profile','${u.id}')">
+    <div class="ph"><img src="${u.photo}" alt=""></div><div class="shade"></div>
+    <div class="stamp like">LIKE</div><div class="stamp nope">PASS</div>
+    <div class="info">
+      <div class="nm">${esc(u.name)}<span style="font-size:16px;font-weight:400">${u.age}</span>
+        ${u.verified?'<span class="badge-v">✓ 本人確認</span>':''}</div>
+      <div class="meta">${u.area}・${u.job}${u.online?'　🟢 オンライン':'　'+u.last}</div>
+      <div class="bio">${esc(u.bio)}</div>
+      <div class="chips" style="margin-top:9px">${u.tags.map(t=>`<span class="chip">${t}</span>`).join("")}</div>
+    </div></div>`;
+}
+function topCard(){ const d=document.getElementById("deck"); return d? d.lastElementChild : null; }
+function bindDrag(){
+  const card=topCard(); if(!card) return;
+  let sx=0,sy=0,dx=0,dy=0,drag=false;
+  const like=card.querySelector(".stamp.like"), nope=card.querySelector(".stamp.nope");
+  card.addEventListener("pointerdown",e=>{ drag=true; card._moved=false; sx=e.clientX; sy=e.clientY; card.setPointerCapture(e.pointerId); card.style.transition="none"; });
+  card.addEventListener("pointermove",e=>{
+    if(!drag) return; dx=e.clientX-sx; dy=e.clientY-sy;
+    if(Math.abs(dx)>6) card._moved=true;
+    card.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/18}deg)`;
+    like.style.opacity=Math.max(0,Math.min(1,dx/90)); nope.style.opacity=Math.max(0,Math.min(1,-dx/90));
+  });
+  const end=()=>{
+    if(!drag) return; drag=false; card.style.transition="transform .28s ease, opacity .28s ease";
+    if(dx>95) swipe("right"); else if(dx<-95) swipe("left");
+    else{ card.style.transform=""; like.style.opacity=0; nope.style.opacity=0; }
+    dx=0;dy=0; setTimeout(()=>{ if(card) card._moved=false; },80);
+  };
+  card.addEventListener("pointerup",end); card.addEventListener("pointercancel",end);
+}
+function swipe(dir){
+  const card=topCard(); if(!card) return;
+  const id=card.dataset.id;
+  if(dir==="right"){
+    if(S.points<=0){ modal(`<div style="font-size:34px">💗</div><div style="font-weight:700;margin:8px 0">いいねが不足しています</div>
+      <div class="muted">いいねは毎日回復するほか、プランのご購入で追加できます。</div>
+      <button class="btn" style="margin-top:16px" onclick="closeModal();go('plans')">プランを見る</button>
+      <button class="btn line" style="margin-top:8px" onclick="closeModal()">閉じる</button>`); return; }
+    S.points--; S.liked.push(id);
+  } else S.passed.push(id);
+  card.style.transition="transform .3s ease, opacity .3s ease";
+  card.style.transform=`translate(${dir==="right"?600:-600}px,-60px) rotate(${dir==="right"?26:-26}deg)`;
+  card.style.opacity=0;
+  save();
+  setTimeout(()=>{
+    if(dir==="right" && Math.random()<0.42 && !S.matches.includes(id)) matched(id);
+    else go("home",null,true);
+  },260);
+}
+function superLike(){
+  const card=topCard(); if(!card) return;
+  if(S.points<3){ toast("スペシャルいいねには3ポイント必要です"); return; }
+  S.points-=3; const id=card.dataset.id; S.liked.push(id); save();
+  toast("💎 スペシャルいいねを送りました");
+  setTimeout(()=>matched(id),400);
+}
+function matched(id){
+  const u=U(id); if(!S.matches.includes(id)) S.matches.unshift(id);
+  S.msgs[id]=S.msgs[id]||[];
+  save();
+  modal(`<div style="font-size:13px;letter-spacing:.2em;color:var(--tx3)">IT'S A MATCH</div>
+    <div class="row" style="justify-content:center;margin:16px 0">
+      <img class="av m" src="${av("me",S.me.emoji)}"><div style="font-size:22px">💗</div><img class="av m" src="${u.photo}">
+    </div>
+    <div style="font-weight:700;font-size:17px">${esc(u.name)}さんとマッチしました</div>
+    <div class="muted" style="margin-top:6px">最初のメッセージを送ってみましょう。<br>返信率は24時間以内の送信で約2倍になります。</div>
+    <button class="btn" style="margin-top:16px" onclick="closeModal();go('chat','${id}')">メッセージを送る</button>
+    <button class="btn line" style="margin-top:8px" onclick="closeModal();go('home',null,true)">続けてさがす</button>`);
+}
+
+/* ---------- さがす ---------- */
+let filt={area:"すべて", ageMin:20, ageMax:39, purpose:"すべて", tag:"", verifiedOnly:false};
+VIEWS.search={ title:"さがす", back:false, html:()=>{
+  const list=USERS.filter(u=>!S.blocked.includes(u.id))
+    .filter(u=>filt.area==="すべて"||u.area===filt.area)
+    .filter(u=>u.age>=filt.ageMin&&u.age<=filt.ageMax)
+    .filter(u=>filt.purpose==="すべて"||u.purpose===filt.purpose)
+    .filter(u=>!filt.tag||u.tags.includes(filt.tag))
+    .filter(u=>!filt.verifiedOnly||u.verified);
+  return `
+  <div class="pad" style="padding-bottom:6px">
+    <div class="row" style="gap:8px">
+      <select class="chip" style="padding:8px 10px;background:var(--card);border:1px solid var(--line);color:var(--tx)" onchange="filt.area=this.value;go('search',null,true)">
+        ${["すべて",...AREAS].map(a=>`<option ${filt.area===a?"selected":""}>${a}</option>`).join("")}</select>
+      <select class="chip" style="padding:8px 10px;background:var(--card);border:1px solid var(--line);color:var(--tx)" onchange="filt.purpose=this.value;go('search',null,true)">
+        ${["すべて",...PURPOSE].map(a=>`<option ${filt.purpose===a?"selected":""}>${a}</option>`).join("")}</select>
+      <div class="chip ${filt.verifiedOnly?"on":""}" onclick="filt.verifiedOnly=!filt.verifiedOnly;go('search',null,true)">✓本人確認</div>
+    </div>
+    <div class="row" style="gap:10px;margin-top:12px">
+      <div class="muted" style="width:52px">年齢</div>
+      <input type="range" min="18" max="60" value="${filt.ageMin}" style="flex:1" oninput="filt.ageMin=+this.value;go('search',null,true)">
+      <input type="range" min="18" max="60" value="${filt.ageMax}" style="flex:1" oninput="filt.ageMax=+this.value;go('search',null,true)">
+      <div class="muted" style="width:56px;text-align:right">${filt.ageMin}〜${filt.ageMax}</div>
+    </div>
+    <div class="chips" style="margin-top:12px">
+      ${["","カフェ巡り","映画","旅行","サウナ","猫好き","筋トレ","料理"].map(t=>`<span class="chip ${filt.tag===t?"on":""}" onclick="filt.tag='${t}';go('search',null,true)">${t||"すべて"}</span>`).join("")}
+    </div>
+    <div class="muted" style="margin-top:12px">${list.length}件が該当</div>
+  </div>
+  <div class="grid">${list.map(u=>`
+    <div class="gcard" onclick="go('profile','${u.id}')">
+      <img src="${u.photo}" alt=""><div class="g-sh"></div>
+      <div class="g-in"><div class="g-nm">${esc(u.name)} ${u.age} ${u.verified?'<span style="color:var(--mint)">✓</span>':''}</div>
+        <div class="g-me">${u.area}${u.online?' 🟢':''}</div></div>
+      <div class="g-like">${S.liked.includes(u.id)?"💗":""}</div>
+    </div>`).join("")}</div>
+  ${list.length?"":'<div class="pad center muted">条件に合う会員が見つかりませんでした。</div>'}
+  <div style="height:12px"></div>`;
+}};
+
+/* ---------- プロフィール詳細 ---------- */
+VIEWS.profile={ title:p=>U(p)?U(p).name+"さん":"プロフィール",
+  action:["⋯",()=>reportMenu(cur.param)], html:(id)=>{
+  const u=U(id), liked=S.liked.includes(id), matched=S.matches.includes(id);
+  return `
+  <div class="pf-hero">
+    <img id="pf-img" src="${u.photos[0]}" alt="" onclick="nextPhoto('${id}')">
+    <div class="pf-dots" id="pf-dots">${u.photos.map((_,i)=>`<div class="${i===0?"on":""}"></div>`).join("")}</div>
+    <div class="sh"></div>
+    <div class="pf-name">
+      <div style="font-size:25px;font-weight:700">${esc(u.name)} <span style="font-size:17px;font-weight:400">${u.age}</span>
+        ${u.verified?'<span class="badge-v">✓ 本人確認済</span>':'<span class="badge-v badge-w">未確認</span>'}</div>
+      <div class="muted" style="color:var(--tx2)">${u.area}・${u.job}　${u.online?"🟢 オンライン":"最終ログイン "+u.last}</div>
+    </div>
+  </div>
+  <div class="pad">
+    <div class="chips">${u.tags.map(t=>`<span class="chip">${t}</span>`).join("")}</div>
+    <h2 class="sec" style="margin-left:0">自己紹介</h2>
+    <div style="font-size:14px;color:var(--tx2);line-height:1.9">${esc(u.bio)}</div>
+    <h2 class="sec" style="margin-left:0">基本情報</h2>
+    <div class="kv"><div class="k">出会いの目的</div><div>${u.purpose}</div></div>
+    <div class="kv"><div class="k">身長</div><div>${u.height}cm</div></div>
+    <div class="kv"><div class="k">お酒</div><div>${u.drink}</div></div>
+    <div class="kv"><div class="k">タバコ</div><div>${u.smoke}</div></div>
+    <div class="kv"><div class="k">居住地</div><div>${u.area}</div></div>
+    <div style="margin-top:18px" class="hint">🛡 このプロフィールは運営の審査を通過しています。金銭の要求・外部サイトへの誘導があった場合は「⋯」から通報してください。</div>
+  </div>
+  <div class="action-bar">
+    ${matched
+      ? `<button class="btn" onclick="go('chat','${id}')">💬 メッセージを送る</button>`
+      : `<button class="btn ghost" style="flex:1" onclick="S.passed.push('${id}');save();toast('スキップしました');back()">✕ スキップ</button>
+         <button class="btn" style="flex:1.6" onclick="likeFrom('${id}')">${liked?"💗 いいね済み":"💗 いいねを送る"}</button>`}
+  </div>`;
+}};
+let photoIdx=0;
+function nextPhoto(id){
+  const u=U(id); photoIdx=(photoIdx+1)%u.photos.length;
+  document.getElementById("pf-img").src=u.photos[photoIdx];
+  [...document.getElementById("pf-dots").children].forEach((d,i)=>d.classList.toggle("on",i===photoIdx));
+}
+function likeFrom(id){
+  if(S.liked.includes(id)){ toast("すでにいいね済みです"); return; }
+  if(S.points<=0){ go("plans"); return; }
+  S.points--; S.liked.push(id); save(); toast("いいねを送りました");
+  if(Math.random()<0.5) setTimeout(()=>matched(id),500); else go("profile",id,true);
+}
+function reportMenu(id){
+  modal(`<div style="font-weight:700;margin-bottom:14px">この会員について</div>
+   <button class="btn line" onclick="closeModal();reportForm('${id}')">🚩 違反を通報する</button>
+   <button class="btn line" style="margin-top:8px" onclick="blockUser('${id}')">🚫 ブロックする</button>
+   <button class="btn line" style="margin-top:8px" onclick="closeModal()">キャンセル</button>`);
+}
+function reportForm(id){
+  modal(`<div style="font-weight:700">違反の通報</div>
+   <div class="muted" style="margin:10px 0 14px">運営が24時間以内に確認します。通報したことは相手に通知されません。</div>
+   ${["業者・勧誘の疑い","なりすまし・写真詐称","わいせつな内容","金銭の要求","その他"].map(r=>`<button class="btn line" style="margin-bottom:8px" onclick="sendReport('${id}','${r}')">${r}</button>`).join("")}
+   <button class="btn ghost" onclick="closeModal()">キャンセル</button>`);
+}
+function sendReport(id,reason){ closeModal(); toast("通報を受け付けました（"+reason+"）"); }
+function blockUser(id){
+  S.blocked.push(id); S.matches=S.matches.filter(m=>m!==id); S.likedMe=S.likedMe.filter(m=>m!==id); save();
+  closeModal(); toast("ブロックしました。相手にはあなたが表示されなくなります。"); tab("home");
+}
+</script>
+<script>
+/* ---------- いいね ---------- */
+let likeTab=0;
+VIEWS.likes={ title:"いいね", back:false, html:()=>{
+  const paid=S.plan!=="free";
+  const tabs=["もらったいいね","送ったいいね","足あと"];
+  const list = likeTab===0 ? S.likedMe : likeTab===1 ? S.liked : S.footprints;
+  return `
+  <div class="tabs">${tabs.map((t,i)=>`<button class="${i===likeTab?"on":""}" onclick="likeTab=${i};go('likes',null,true)">${t}${i===0?"("+S.likedMe.length+")":""}</button>`).join("")}</div>
+  ${likeTab===0&&!paid?`<div class="pad" style="padding-bottom:0"><div class="card" style="background:linear-gradient(120deg,rgba(255,92,138,.18),rgba(139,108,255,.18))">
+     <div style="font-weight:700">💌 ${S.likedMe.length}人があなたに興味を持っています</div>
+     <div class="muted" style="margin:6px 0 12px">スタンダードプラン以上で、いいねをくれたお相手を確認してすぐにマッチできます。</div>
+     <button class="btn sm" style="width:100%" onclick="go('plans')">プランを見る</button></div></div>`:""}
+  <div class="grid" style="margin-top:14px">
+    ${list.map(id=>{const u=U(id); if(!u) return ""; const blur=(likeTab===0&&!paid);
+      return `<div class="gcard" onclick="${blur?"go('plans')":"go('profile','"+id+"')"}">
+        <img src="${u.photo}" style="${blur?"filter:blur(16px)":""}"><div class="g-sh"></div>
+        <div class="g-in"><div class="g-nm">${blur?"？？？":esc(u.name)+" "+u.age}</div>
+        <div class="g-me">${blur?"プランで表示":u.area+(likeTab===2?"・"+u.last+"に訪問":"")}</div></div>
+        ${blur?'<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px">🔒</div>':""}
+      </div>`}).join("")}
+  </div>
+  ${list.length?"":'<div class="pad center muted" style="margin-top:30px">まだありません。</div>'}
+  <div style="height:14px"></div>`;
+}};
+
+/* ---------- トーク一覧 ---------- */
+VIEWS.talk={ title:"トーク", back:false, html:()=>{
+  if(!S.matches.length) return `<div class="pad center" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px">
+    <div style="font-size:40px">💬</div><div style="font-weight:700">まだマッチがありません</div>
+    <div class="muted">お互いに「いいね」するとメッセージを送れるようになります。</div>
+    <button class="btn ghost" onclick="tab('home')">お相手をさがす</button></div>`;
+  const newM=S.matches.filter(id=>!(S.msgs[id]||[]).length);
+  return `
+  ${newM.length?`<h2 class="sec">新しいマッチ</h2>
+  <div class="row" style="gap:14px;padding:0 16px;overflow-x:auto">
+    ${newM.map(id=>{const u=U(id);return `<div class="center" style="flex-shrink:0" onclick="go('chat','${id}')">
+      <img class="av m ${u.online?"online":""}" src="${u.photo}" style="border:2px solid var(--pink)">
+      <div style="font-size:11px;margin-top:5px">${esc(u.name)}</div></div>`}).join("")}
+  </div>`:""}
+  <h2 class="sec">メッセージ</h2>
+  ${S.matches.map(id=>{
+    const u=U(id), ms=S.msgs[id]||[], last=ms[ms.length-1];
+    const unread=ms.filter(m=>m.from==="them"&&!m.read).length;
+    return `<div class="list-item" onclick="go('chat','${id}')">
+      <img class="av s ${u.online?"online":""}" src="${u.photo}">
+      <div style="flex:1;min-width:0">
+        <div class="row"><b style="font-size:14.5px">${esc(u.name)}</b><span class="muted" style="margin-left:6px">${u.age}</span><div class="spacer"></div><span class="muted">${last?last.time:""}</span></div>
+        <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${unread?"var(--tx)":"var(--tx3)"}">${last?esc(last.t):"マッチしました！メッセージを送ってみましょう"}</div>
+      </div>
+      ${unread?`<span class="badge" style="position:static;background:var(--pink);border-radius:9px;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">${unread}</span>`:""}
+    </div>`}).join("")}`;
+}};
+
+/* ---------- チャット ---------- */
+const REPLIES=[
+ "はじめまして！メッセージありがとうございます😊",
+ "プロフィール拝見しました。趣味が合いそうで嬉しいです！",
+ "お仕事お疲れさまです。お休みはいつ頃が多いですか？",
+ "そのお店気になります…！行ったことないので教えてほしいです",
+ "ありがとうございます、嬉しいです。よかったら今度お話ししましょう🙌"];
+VIEWS.chat={ title:p=>U(p).name, nav:false, action:["⋯",()=>reportMenu(cur.param)], html:(id)=>{
+  const u=U(id), ms=S.msgs[id]||[];
+  ms.forEach(m=>m.read=true); save();
+  return `
+  <div style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="list-item" style="border-bottom:.5px solid var(--line)" onclick="go('profile','${id}')">
+      <img class="av s ${u.online?"online":""}" src="${u.photo}">
+      <div><b>${esc(u.name)}</b> <span class="muted">${u.age}・${u.area}</span>
+        <div class="muted">${u.online?"オンライン":"最終ログイン "+u.last}</div></div>
+      <div class="spacer"></div><div class="muted">›</div>
+    </div>
+    <div id="chat-body">
+      <div class="chat-day">マッチ日</div>
+      <div class="chat-note">🛡 お金の要求・他サイトへの誘導・投資や副業の勧誘は規約違反です。<br>不審に感じたら「⋯」から通報してください。</div>
+      ${ms.map(m=>`<div class="msg-wrap ${m.from==="me"?"me":""}">
+        <div class="msg ${m.from==="me"?"me":"them"}">${esc(m.t)}</div>
+        <div class="msg-t">${m.time}${m.from==="me"?" ・既読":""}</div></div>`).join("")}
+      ${ms.length?"":`<div class="center muted" style="margin:18px 0">マッチしました🎉<br>まずは挨拶とプロフィールへの感想を送ってみましょう。</div>
+      <div class="chips" style="justify-content:center">
+        ${["はじめまして！","プロフィール見ました😊","趣味が同じですね！"].map(t=>`<span class="chip" onclick="quick('${t}')">${t}</span>`).join("")}</div>`}
+    </div>
+    <div id="chat-input">
+      <textarea id="msg-in" rows="1" placeholder="メッセージを入力"></textarea>
+      <button class="send" onclick="sendMsg()">➤</button>
+    </div>
+  </div>`;
+}, after:()=>{ const b=document.getElementById("chat-body"); if(b) b.scrollTop=b.scrollHeight; } };
+function now(){ const d=new Date(); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+function quick(t){ document.getElementById("msg-in").value=t; sendMsg(); }
+function sendMsg(){
+  const el=document.getElementById("msg-in"), t=el.value.trim(); if(!t) return;
+  const id=cur.param; S.msgs[id]=S.msgs[id]||[];
+  S.msgs[id].push({from:"me",t,time:now(),read:true}); el.value=""; save();
+  go("chat",id,true);
+  const n=S.msgs[id].filter(m=>m.from==="them").length;
+  setTimeout(()=>{
+    S.msgs[id].push({from:"them",t:REPLIES[Math.min(n,REPLIES.length-1)],time:now(),read:cur.name==="chat"&&cur.param===id});
+    save();
+    if(cur.name==="chat"&&cur.param===id) go("chat",id,true); else renderNav(cur.name);
+  },1400);
+}
+
+/* ---------- マイページ ---------- */
+VIEWS.my={ title:"マイページ", back:false, html:()=>{
+  const plan={free:"無料プラン",standard:"スタンダード",premium:"プレミアム"}[S.plan];
+  return `
+  <div class="pad center">
+    <img class="av" src="${av("me",S.me.emoji)}" style="width:92px;height:92px">
+    <div style="font-size:19px;font-weight:700;margin-top:10px">${esc(S.me.name||"ゲスト")} ${S.me.age||""}</div>
+    <div class="muted">${S.me.area}${S.me.job?"・"+esc(S.me.job):""}</div>
+    <div style="margin-top:8px">${S.me.verified?'<span class="badge-v">✓ 年齢確認済み</span>':'<span class="badge-v badge-n">未確認：メッセージ送信不可</span>'}</div>
+    <button class="btn line" style="margin-top:14px" onclick="go('editprofile')">プロフィールを編集</button>
+  </div>
+  <div class="pad" style="padding-top:0">
+    <div class="card" style="background:linear-gradient(120deg,rgba(255,92,138,.16),rgba(139,108,255,.16))">
+      <div class="row"><div><div style="font-weight:700">${plan}</div>
+      <div class="muted">残りいいね ${S.points} ・ 今月のマッチ ${S.matches.length}件</div></div>
+      <div class="spacer"></div><button class="btn sm" onclick="go('plans')">${S.plan==="free"?"アップグレード":"変更"}</button></div>
+    </div>
+  </div>
+  <h2 class="sec">アクティビティ</h2>
+  <div class="list-item" onclick="likeTab=1;tab('likes')"><span>💗</span><div>送ったいいね</div><div class="spacer"></div><span class="muted">${S.liked.length}</span><span class="muted">›</span></div>
+  <div class="list-item" onclick="likeTab=2;tab('likes')"><span>👣</span><div>足あと</div><div class="spacer"></div><span class="muted">${S.footprints.length}</span><span class="muted">›</span></div>
+  <div class="list-item" onclick="toast('お気に入りは開発予定です')"><span>⭐️</span><div>お気に入り</div><div class="spacer"></div><span class="muted">›</span></div>
+  <h2 class="sec">安全・サポート</h2>
+  <div class="list-item" onclick="go('safety')"><span>🛡</span><div>安心・安全ガイド</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div class="list-item" onclick="go('settings')"><span>⚙️</span><div>設定</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div class="list-item" onclick="go('legal')"><span>📄</span><div>利用規約・特定商取引法に基づく表記</div><div class="spacer"></div><span class="muted">›</span></div>
+  <h2 class="sec">デモ用</h2>
+  <div class="list-item" onclick="go('admin')"><span>🛠</span><div>運営管理画面（デモ）</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div class="list-item" onclick="reset()"><span>♻️</span><div>デモデータを初期化</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div style="height:16px"></div>`;
+}};
+
+VIEWS.editprofile={ title:"プロフィール編集", html:()=>VIEWS.setup.html().replace('STEP 4 / 4　プロフィール','公開プロフィール').replace('はじめる','保存する').replace('finishSetup()','saveProfile()')};
+function saveProfile(){
+  const g=id=>document.getElementById(id).value;
+  S.me={...S.me,name:g("p-name"),age:g("p-age"),area:g("p-area"),job:g("p-job"),purpose:g("p-purpose"),bio:g("p-bio")};
+  save(); toast("プロフィールを保存しました（審査後に公開されます）"); back();
+}
+</script>
+<script>
+/* ---------- 料金プラン ---------- */
+let pickPlan="standard";
+const PLANS=[
+ ["standard","スタンダード","¥3,900 / 月","メッセージ無制限・いいね30/月・もらったいいねの表示","1ヶ月",""],
+ ["premium","プレミアム","¥6,800 / 月","スタンダードの全機能＋検索上位表示・既読表示・いいね60/月","1ヶ月","人気"],
+ ["p12","いいね30個","¥1,200","追加のいいねを都度購入（有効期限なし）","都度",""]
+];
+VIEWS.plans={ title:"プラン・お支払い", html:()=>`
+  <div class="pad">
+    <div class="center" style="margin-bottom:18px">
+      <div style="font-size:30px">💗</div>
+      <div style="font-weight:700;font-size:17px;margin-top:6px">もっと出会いを広げる</div>
+      <div class="muted">有料会員の平均マッチ数は無料会員の約3.4倍です（デモ数値）</div>
+    </div>
+    ${PLANS.map(p=>`<div class="plan ${pickPlan===p[0]?"on":""}" onclick="pickPlan='${p[0]}';go('plans',null,true)">
+      ${p[5]?`<div class="tag">${p[5]}</div>`:""}
+      <div class="p1">${p[1]}</div><div class="p2">${p[2]}</div><div class="p3">${p[3]}</div></div>`).join("")}
+    <button class="btn" style="margin-top:6px" onclick="buy()">この内容で購入手続きへ</button>
+    <div class="hint" style="margin-top:12px">
+      ・決済はクレジットカード / キャリア決済 / Apple・Google の各ストア決済に対応予定です。<br>
+      ・自動更新は購入日の24時間前まで、各ストアまたは設定画面からいつでも解約できます。<br>
+      ・購入前に<u onclick="go('legal')">特定商取引法に基づく表記</u>をご確認ください。<br>
+      ・本画面はプロトタイプのため、実際の決済は行われません。
+    </div>
+  </div>`};
+function buy(){
+  const p=PLANS.find(x=>x[0]===pickPlan);
+  modal(`<div style="font-weight:700">購入内容の確認</div>
+   <div class="card" style="margin:14px 0;text-align:left">
+     <div class="row"><div>${p[1]}</div><div class="spacer"></div><b>${p[2]}</b></div>
+     <div class="muted" style="margin-top:6px">${p[4]==="都度"?"買い切り":"毎月自動更新（いつでも解約可）"}</div></div>
+   <button class="btn" onclick="doBuy('${p[0]}')">お支払いに進む（デモ）</button>
+   <button class="btn line" style="margin-top:8px" onclick="closeModal()">キャンセル</button>`);
+}
+function doBuy(id){
+  closeModal();
+  if(id==="p12"){ S.points+=30; toast("いいねを30個追加しました"); }
+  else{ S.plan=id; S.points+=id==="premium"?60:30; toast((id==="premium"?"プレミアム":"スタンダード")+"プランを開始しました"); }
+  save(); tab("my");
+}
+
+/* ---------- 設定 / 安全 / 規約 ---------- */
+VIEWS.settings={ title:"設定", html:()=>`
+  <h2 class="sec">通知</h2>
+  ${["いいねを受け取ったとき","マッチしたとき","メッセージが届いたとき","運営からのお知らせ"].map(t=>
+   `<div class="list-item"><div>${t}</div><div class="spacer"></div><div class="chip on">ON</div></div>`).join("")}
+  <h2 class="sec">プライバシー</h2>
+  <div class="list-item"><div>オンライン状態を表示する</div><div class="spacer"></div><div class="chip on">ON</div></div>
+  <div class="list-item"><div>足あとを残さない（プレミアム）</div><div class="spacer"></div><div class="chip">OFF</div></div>
+  <div class="list-item" onclick="toast('ブロック中: '+S.blocked.length+'人')"><div>ブロックリスト</div><div class="spacer"></div><span class="muted">${S.blocked.length}人 ›</span></div>
+  <h2 class="sec">アカウント</h2>
+  <div class="list-item"><div>電話番号・メールアドレス</div><div class="spacer"></div><span class="muted">090-****-0000 ›</span></div>
+  <div class="list-item"><div>年齢確認</div><div class="spacer"></div><span class="muted">${S.me.verified?"確認済み":"未提出"} ›</span></div>
+  <div class="list-item" onclick="go('plans')"><div>ご利用プラン</div><div class="spacer"></div><span class="muted">${S.plan==="free"?"無料":"有料"} ›</span></div>
+  <div class="list-item" onclick="go('lp')" style="color:var(--tx2)"><div>ログアウト</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div class="list-item" onclick="toast('退会フロー（引き止め→理由選択→確認）を実装予定')" style="color:var(--danger)"><div>退会する</div><div class="spacer"></div><span class="muted">›</span></div>
+  <div class="pad hint">アプリバージョン 0.1.0（プロトタイプ）</div>`};
+
+VIEWS.safety={ title:"安心・安全ガイド", html:()=>`
+  <div class="pad">
+    <div class="card" style="margin-bottom:12px"><b>🛡 運営体制</b><div class="muted" style="margin-top:6px">
+      ・全プロフィール・写真の投稿前審査<br>・メッセージの機械監視＋有人パトロール（24時間）<br>・違反者の強制退会と再登録の防止</div></div>
+    <div class="card" style="margin-bottom:12px"><b>⚠️ 気をつけていただきたいこと</b><div class="muted" style="margin-top:6px">
+      ・投資、副業、宗教、マルチ商法などの勧誘<br>・LINEや外部サイトへの早すぎる誘導<br>・金銭の貸し借り、立て替えの依頼<br>これらはすべて規約違反です。応じずに通報してください。</div></div>
+    <div class="card" style="margin-bottom:12px"><b>🤝 はじめて会うときは</b><div class="muted" style="margin-top:6px">
+      ・昼間の人が多い場所で<br>・お店や時間は自分でも確認する<br>・家族や友人に予定を伝えておく</div></div>
+    <div class="card"><b>📞 困ったときは</b><div class="muted" style="margin-top:6px">
+      アプリ内の「通報」またはサポート窓口へご連絡ください。緊急の場合は警察（110）・警察相談専用電話（#9110）へ。</div></div>
+  </div>`};
+
+VIEWS.legal={ title:"規約・表記", html:()=>`
+  <div class="pad">
+    <h2 class="sec" style="margin-left:0">事業者情報（記入例）</h2>
+    <div class="kv"><div class="k">販売事業者</div><div>〇〇（個人事業 / 法人化予定）</div></div>
+    <div class="kv"><div class="k">運営責任者</div><div>〇〇 〇〇</div></div>
+    <div class="kv"><div class="k">所在地</div><div>請求があれば遅滞なく開示します</div></div>
+    <div class="kv"><div class="k">連絡先</div><div>support@example.com</div></div>
+    <div class="kv"><div class="k">届出</div><div>インターネット異性紹介事業 届出済（〇〇公安委員会 第〇〇号）</div></div>
+    <h2 class="sec" style="margin-left:0">販売価格・支払時期</h2>
+    <div class="muted">各プランの表示価格（税込）。クレジットカード等での決済時、または各アプリストアの規約に基づき請求されます。</div>
+    <h2 class="sec" style="margin-left:0">役務の提供時期</h2>
+    <div class="muted">決済完了後、直ちにご利用いただけます。</div>
+    <h2 class="sec" style="margin-left:0">返品・キャンセル</h2>
+    <div class="muted">サービスの性質上、購入後の返金には応じられません。自動更新は次回更新日の24時間前までに解約手続きを行うことで停止できます。</div>
+    <h2 class="sec" style="margin-left:0">禁止事項（抜粋）</h2>
+    <div class="muted">18歳未満の登録、なりすまし、売春・買春の誘引、商業目的の勧誘、外部サイトへの誘導、金銭の要求。</div>
+    <div class="hint" style="margin-top:20px">※ 本文はプロトタイプ用のサンプルです。実際の文面は法務確認のうえ確定してください。</div>
+  </div>`};
+
+/* ---------- 運営管理画面（デモ） ---------- */
+let admTab=0;
+const QUEUE=[
+ {u:"u4",type:"写真審査",body:"新しいメイン写真が投稿されました（自撮り・顔が判別可能）",tag:"審査待ち"},
+ {u:"u10",type:"プロフィール審査",body:"自己紹介文に外部サービスのIDと思われる文字列が含まれています：『れ〇ん ID: nozo_0123』",tag:"要確認"},
+ {u:"u14",type:"年齢確認",body:"運転免許証がアップロードされました。生年月日 1998-04-02（27歳）",tag:"審査待ち"}];
+const REPORTS=[
+ {u:"u6",by:"u1",reason:"業者・勧誘の疑い",body:"「知り合いの紹介で投資の話を…」というメッセージが3件のユーザーに送信されています。",sev:"高"},
+ {u:"u12",by:"u9",reason:"わいせつな内容",body:"メッセージ内に不適切な表現が検出されました（自動検知）。",sev:"中"}];
+VIEWS.admin={ title:"運営管理（デモ）", nav:false, html:()=>{
+  const tabs=["ダッシュボード","審査キュー","通報対応","会員検索"];
+  let body="";
+  if(admTab===0){
+    body=`<div class="pad">
+      <div class="kpi">
+        <div class="k"><div class="l">本日の新規登録</div><div class="n">128</div><div class="d">▲ 12.3% (前日比)</div></div>
+        <div class="k"><div class="l">アクティブ会員(DAU)</div><div class="n">3,412</div><div class="d">▲ 4.1%</div></div>
+        <div class="k"><div class="l">本日のマッチ数</div><div class="n">642</div><div class="d">▲ 8.7%</div></div>
+        <div class="k"><div class="l">課金売上(当月)</div><div class="n">¥2.14M</div><div class="d">▲ 15.2%</div></div>
+        <div class="k"><div class="l">有料会員転換率</div><div class="n">6.8%</div><div class="d" style="color:var(--danger)">▼ 0.4pt</div></div>
+        <div class="k"><div class="l">男女比</div><div class="n">62:38</div><div class="l">女性比率の改善が課題</div></div>
+      </div>
+      <h2 class="sec" style="margin-left:0">対応が必要なもの</h2>
+      <div class="list-item" style="border-radius:12px;background:var(--card);margin-bottom:8px" onclick="admTab=1;go('admin',null,true)">
+        <span>🕵️</span><div>審査キュー</div><div class="spacer"></div><span class="badge-v badge-w">${QUEUE.length}件</span></div>
+      <div class="list-item" style="border-radius:12px;background:var(--card)" onclick="admTab=2;go('admin',null,true)">
+        <span>🚩</span><div>未対応の通報</div><div class="spacer"></div><span class="badge-v badge-n">${REPORTS.length}件</span></div>
+      <div class="hint" style="margin-top:14px">※ 数値はすべてダミーです。実運用ではKPIの定義（DAU・課金転換率・7日継続率など）を最初に合意し、同じ画面を毎日見る運用にします。</div>
+    </div>`;
+  } else if(admTab===1){
+    body=`<div class="pad">${QUEUE.map((q,i)=>{const u=U(q.u);return `<div class="q-item">
+      <div class="q-h"><img class="av s" src="${u.photo}"><div><b>${esc(u.name)}</b> <span class="muted">${u.age}・${u.area}</span>
+      <div class="muted">${q.type}</div></div><div class="spacer"></div><span class="badge-v badge-w">${q.tag}</span></div>
+      <div class="q-b">${esc(q.body)}</div>
+      <div class="q-act"><button class="btn sm ghost" onclick="admDone(this,'保留')">保留</button>
+        <button class="btn sm line" onclick="admDone(this,'差し戻し')">差し戻し</button>
+        <button class="btn sm" onclick="admDone(this,'承認')">承認</button></div></div>`}).join("")}</div>`;
+  } else if(admTab===2){
+    body=`<div class="pad">${REPORTS.map(r=>{const u=U(r.u),b=U(r.by);return `<div class="q-item">
+      <div class="q-h"><img class="av s" src="${u.photo}"><div><b>${esc(u.name)}</b>
+      <div class="muted">通報者: ${esc(b.name)}さん / 理由: ${r.reason}</div></div><div class="spacer"></div>
+      <span class="badge-v ${r.sev==="高"?"badge-n":"badge-w"}">重要度 ${r.sev}</span></div>
+      <div class="q-b">${esc(r.body)}</div>
+      <div class="q-act"><button class="btn sm ghost" onclick="admDone(this,'問題なし')">問題なし</button>
+        <button class="btn sm line" onclick="admDone(this,'警告')">警告</button>
+        <button class="btn sm" style="background:var(--danger)" onclick="admDone(this,'強制退会')">強制退会</button></div></div>`}).join("")}</div>`;
+  } else {
+    body=`<div class="pad">
+      <div class="field"><input placeholder="会員ID・ニックネーム・電話番号で検索"></div>
+      ${USERS.slice(0,6).map(u=>`<div class="list-item" style="padding-left:0;padding-right:0" onclick="toast('会員詳細：課金履歴・通報履歴・メッセージログ（要権限）')">
+        <img class="av s" src="${u.photo}"><div><b>${esc(u.name)}</b> <span class="muted">${u.age}</span>
+        <div class="muted">${u.id} / ${u.area} / ${u.verified?"年齢確認済":"未確認"}</div></div>
+        <div class="spacer"></div><span class="muted">›</span></div>`).join("")}
+      <div class="hint" style="margin-top:12px">※ 個人情報・メッセージ本文の閲覧は権限管理と操作ログの記録が前提です。</div>
+    </div>`;
+  }
+  return `<div class="tabs">${tabs.map((t,i)=>`<button class="${i===admTab?"on":""}" onclick="admTab=${i};go('admin',null,true)">${t}</button>`).join("")}</div>${body}
+  <div class="pad"><button class="btn line" onclick="tab('my')">会員側の画面に戻る</button></div>`;
+}};
+function admDone(btn,label){
+  const box=btn.closest(".q-item");
+  box.style.opacity=.45;
+  box.querySelector(".q-act").innerHTML=`<div class="muted">${label} として処理しました（${now()}／担当: 運営A）</div>`;
+  toast(label+"として処理しました");
+}
+
+/* ---------- 起動 ---------- */
+VIEWS.editprofile.html=()=>VIEWS.setup.html()
+  .replace(/<div class="steps">[\s\S]*?<\/div><\/div>/,"")
+  .replace("STEP 4 / 4　プロフィール","公開プロフィール")
+  .replace("はじめる</button>","保存する</button>")
+  .replace("finishSetup()","saveProfile()");
+window.addEventListener("load",()=>{
+  document.getElementById("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+  go(S.onboarded?"home":"lp",null,true);
+});
+</script>
+</body>
+</html>
